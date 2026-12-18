@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Chatbot | AI Document Intelligence</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- PDF.js CDN for Real Client-Side PDF Parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#06080f',
+                        slateDark: '#0b101d',
+                        accent: 'var(--accent-primary)',
+                        accentGlow: 'var(--accent-glow)',
+                        accentSecondary: 'var(--accent-secondary)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom Animations, Theme Variables & Glassmorphism Styles -->
+    <style>
+        /* Dynamic Theme CSS Variables */
+        :root, [data-theme="cyan"] {
+            --accent-primary: #06b6d4;
+            --accent-secondary: #8b5cf6;
+            --accent-tertiary: #ec4899;
+            --accent-glow: rgba(6, 182, 212, 0.35);
+            --accent-gradient: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 50%, #ec4899 100%);
+            --particle-color: rgba(6, 182, 212, 0.45);
+            --particle-line: rgba(139, 92, 246, 0.15);
+        }
+
+        [data-theme="purple"] {
+            --accent-primary: #a855f7;
+            --accent-secondary: #ec4899;
+            --accent-tertiary: #6366f1;
+            --accent-glow: rgba(168, 85, 247, 0.4);
+            --accent-gradient: linear-gradient(135deg, #a855f7 0%, #ec4899 55%, #f43f5e 100%);
+            --particle-color: rgba(168, 85, 247, 0.45);
+            --particle-line: rgba(236, 72, 153, 0.15);
+        }
+
+        [data-theme="emerald"] {
+            --accent-primary: #10b981;
+            --accent-secondary: #06b6d4;
+            --accent-tertiary: #3b82f6;
+            --accent-glow: rgba(16, 185, 129, 0.35);
+            --accent-gradient: linear-gradient(135deg, #10b981 0%, #06b6d4 55%, #3b82f6 100%);
+            --particle-color: rgba(16, 185, 129, 0.45);
+            --particle-line: rgba(6, 182, 212, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #05070e;
+            color: #e2e8f0;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Background Canvas Layer */
+        #bgCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Ambient Glowing Orbs */
+        .ambient-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(110px);
+            opacity: 0.22;
+            pointer-events: none;
+            z-index: 0;
+            animation: floatOrb 18s ease-in-out infinite alternate;
+        }
+
+        .orb-1 {
+            width: 480px;
+            height: 480px;
+            background: var(--accent-primary);
+            top: -120px;
+            left: -100px;
+        }
+
+        .orb-2 {
+            width: 420px;
+            height: 420px;
+            background: var(--accent-secondary);
+            bottom: -140px;
+            right: 5%;
+            animation-delay: -6s;
+        }
+
+        .orb-3 {
+            width: 300px;
+            height: 300px;
+            background: var(--accent-tertiary);
+            top: 40%;
+            left: 42%;
+            opacity: 0.1;
+            animation-delay: -11s;
+        }
+
+        @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(45px, 35px) scale(1.08); }
+            100% { transform: translate(-30px, -25px) scale(0.95); }
+        }
+
+        /* Glassmorphism Utility Classes */
+        .glass-panel {
+            background: rgba(11, 16, 29, 0.72);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-card {
+            background: rgba(18, 25, 43, 0.65);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .glass-card:hover {
+            border-color: var(--accent-primary);
+            box-shadow: 0 12px 32px -8px var(--accent-glow);
+            transform: translateY(-4px);
+        }
+
+        /* Gradient Text */
+        .gradient-text {
+            background: var(--accent-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .gradient-bg {
+            background: var(--accent-gradient);
+        }
+
+        .gradient-border-btn {
+            position: relative;
+            background: rgba(15, 23, 42, 0.9);
+            z-index: 1;
+        }
+
+        .gradient-border-btn::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: inherit;
+            background: var(--accent-gradient);
+            z-index: -1;
+            opacity: 0.75;
+            transition: opacity 0.3s ease;
+        }
+
+        .gradient-border-btn:hover::before {
+            opacity: 1;
+        }
+
+        /* Animated Dropzone Border */
+        .dropzone {
+            border: 2px dashed rgba(255, 255, 255, 0.16);
+            transition: all 0.3s ease;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--accent-primary);
+            background: rgba(6, 182, 212, 0.08);
+            box-shadow: inset 0 0 25px var(--accent-glow);
+        }
+
+        /* Animated AI Orb Avatar */
+        .ai-orb {
+            position: relative;
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: var(--accent-gradient);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 18px var(--accent-glow);
+            animation: pulseOrb 3s ease-in-out infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes pulseOrb {
+            0%, 100% { box-shadow: 0 0 14px var(--accent-glow); transform: scale(1); }
+            50% { box-shadow: 0 0 26px var(--accent-glow); transform: scale(1.05); }
+        }
+
+        /* Floating Animation for Welcome Icon */
+        .animate-float {
+            animation: floatSlow 4.5s ease-in-out infinite;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* Message Pop-in Animation */
+        .msg-pop {
+            animation: msgPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes msgPopIn {
+            0% { opacity: 0; transform: translateY(14px) scale(0.97); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Typing Indicator Dots */
+        .typing-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.5); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Voice Recording Pulse */
+        .voice-pulse {
+            animation: voiceRing 1.2s infinite ease-out;
+            background: #ef4444 !important;
+            color: white !important;
+        }
+
+        @keyframes voiceRing {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 99px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-primary);
+        }
+
+        /* Search Highlight in PDF Previewer */
+        mark.pdf-highlight {
+            background: rgba(250, 204, 21, 0.35);
+            color: #fef08a;
+            border-radius: 4px;
+            padding: 1px 4px;
+            border-bottom: 2px solid #facc15;
+        }
+
+        /* Toast Slide Animation */
+        .toast-enter {
+            animation: toastIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(30px) scale(0.95); }
+            to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+
+        /* Shimmer Progress Bar */
+        .shimmer-bar {
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary), var(--accent-primary));
+            background-size: 200% 100%;
+            animation: shimmer 1.5s linear infinite;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Markdown-like response styling */
+        .ai-content h3 {
+            font-weight: 700;
+            color: #f8fafc;
+            margin: 10px 0 6px 0;
+            font-size: 1.02rem;
+        }
+        .ai-content p {
+            margin-bottom: 8px;
+            line-height: 1.65;
+        }
+        .ai-content ul {
+            list-style: none;
+            padding-left: 4px;
+            margin-bottom: 10px;
+        }
+        .ai-content ul li {
+            position: relative;
+            padding-left: 18px;
+            margin-bottom: 6px;
+            line-height: 1.55;
+        }
+        .ai-content ul li::before {
+            content: '▹';
+            position: absolute;
+            left: 0;
+            color: var(--accent-primary);
+            font-weight: bold;
+        }
+        .ai-content strong {
+            color: #f1f5f9;
+            font-weight: 600;
+        }
+        .ai-content code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 2px 6px;
+            border-radius: 5px;
+            font-size: 0.85em;
+            color: var(--accent-primary);
+        }
+
+        /* Mobile Sidebar Overlay */
+        @media (max-width: 1024px) {
+            #sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 40;
+                transform: translateX(-100%);
+                transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            #sidebar.open {
+                transform: translateX(0);
+            }
+            #previewPanel {
+                position: fixed;
+                right: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 40;
+                width: 92% !important;
+                max-width: 420px;
+                transform: translateX(100%);
+                transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            #previewPanel.open {
+                transform: translateX(0);
+            }
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex relative select-none sm:select-auto">
+
+    <!-- Animated Particle Network Background -->
+    <canvas id="bgCanvas"></canvas>
+
+    <!-- Floating Ambient Gradient Orbs -->
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+
+    <!-- Mobile Backdrop Overlay -->
+    <div id="mobileOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 hidden lg:hidden" onclick="closeAllDrawers()"></div>
+
+    <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+    <div class="relative z-10 flex w-full h-full overflow-hidden">
+
+        <!-- ==================== LEFT SIDEBAR ==================== -->
+        <aside id="sidebar" class="glass-panel w-72 xl:w-80 h-full flex flex-col border-r border-white/10 shrink-0 transition-all duration-300">
+            
+            <!-- Brand Header -->
+            <div class="p-4 border-b border-white/10 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="ai-orb w-10 h-10 rounded-xl">
+                        <i class="fa-solid fa-file-pdf text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg tracking-tight leading-none">
+                            <span class="gradient-text">PDF Chatbot</span>
+                        </h1>
+                        <p class="text-[11px] text-slate-400 font-medium mt-0.5 flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Neural RAG Engine
+                        </p>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition" title="Close Sidebar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- New Chat Button -->
+            <div class="p-3.5 pb-2">
+                <button onclick="startNewChat()" class="gradient-border-btn w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-all shadow-lg">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                    <span>New Chat Session</span>
+                </button>
+            </div>
+
+            <!-- Drag & Drop PDF Upload Zone -->
+            <div class="px-3.5 py-2">
+                <input type="file" id="pdfFileInput" accept=".pdf" class="hidden">
+                <div id="dropzone" onclick="document.getElementById('pdfFileInput').click()" class="dropzone rounded-2xl p-4 text-center cursor-pointer relative overflow-hidden">
+                    <div class="w-10 h-10 mx-auto mb-2 rounded-xl bg-white/5 flex items-center justify-center text-accent">
+                        <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-200">Drop PDF here or <span class="text-accent underline">Browse</span></p>
+                    <p class="text-[10px] text-slate-400 mt-1">Real text extraction via PDF.js</p>
+
+                    <!-- Upload Progress Bar -->
+                    <div id="uploadProgressWrap" class="hidden mt-3">
+                        <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                            <span id="uploadStatusText">Parsing PDF...</span>
+                            <span id="uploadPercent">0%</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                            <div id="uploadProgressBar" class="h-full shimmer-bar rounded-full transition-all duration-200" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Uploaded Documents List -->
+            <div class="flex-1 overflow-y-auto px-3.5 py-2 space-y-2">
+                <div class="flex items-center justify-between px-1 mb-1">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Your Documents</span>
+                    <span id="docCountBadge" class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-slate-300 font-mono">1</span>
+                </div>
+                <div id="documentList" class="space-y-2">
+                    <!-- Rendered dynamically by JS -->
+                </div>
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-3.5 border-t border-white/10 space-y-2">
+                <button onclick="loadSamplePDF()" class="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles text-accent"></i>
+                    <span>Reload Demo Report</span>
+                </button>
+                <div class="flex items-center justify-between px-1 pt-1">
+                    <span class="text-[10px] text-slate-500">100% Client-Side • Private</span>
+                    <button id="soundToggleBtn" onclick="toggleSound()" class="text-xs text-slate-400 hover:text-accent transition flex items-center gap-1" title="Toggle Sound Effects">
+                        <i id="soundIcon" class="fa-solid fa-volume-high"></i>
+                        <span id="soundLabel" class="text-[10px]">SFX On</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ==================== MAIN CHAT AREA ==================== -->
+        <main class="flex-1 h-full flex flex-col min-w-0 relative">
+
+            <!-- Top Header Bar -->
+            <header class="glass-panel h-16 px-4 sm:px-6 border-b border-white/10 flex items-center justify-between shrink-0 z-20">
+                <div class="flex items-center gap-3 min-w-0">
+                    <!-- Sidebar Toggle -->
+                    <button onclick="toggleSidebar()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition" title="Toggle Sidebar">
+                        <i class="fa-solid fa-bars-staggered text-sm"></i>
+                    </button>
+
+                    <!-- Active PDF Info -->
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-regular fa-file-pdf text-accent text-sm shrink-0"></i>
+                            <h2 id="activeDocTitle" class="font-semibold text-sm sm:text-base text-white truncate">AI_Future_2026_Report.pdf</h2>
+                            <span id="activeDocPages" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 border border-white/10 text-accent shrink-0">
+                                4 pages
+                            </span>
+                        </div>
+                        <p id="activeDocMeta" class="text-[11px] text-slate-400 truncate">Ready for intelligent Q&A • Citations enabled</p>
+                    </div>
+                </div>
+
+                <!-- Header Controls -->
+                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <!-- Theme Accent Switcher -->
+                    <div class="hidden md:flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10" title="Switch Accent Theme">
+                        <button onclick="setTheme('cyan')" class="w-5 h-5 rounded-lg bg-gradient-to-br from-cyan-400 to-violet-500 hover:scale-110 transition ring-1 ring-white/40" title="Cyber Cyan"></button>
+                        <button onclick="setTheme('purple')" class="w-5 h-5 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 hover:scale-110 transition" title="Neon Purple"></button>
+                        <button onclick="setTheme('emerald')" class="w-5 h-5 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 hover:scale-110 transition" title="Emerald Pulse"></button>
+                    </div>
+
+                    <!-- Clear Chat -->
+                    <button onclick="clearChat()" class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 text-xs font-medium flex items-center gap-1.5 transition" title="Clear Conversation">
+                        <i class="fa-regular fa-trash-can"></i>
+                        <span class="hidden sm:inline">Clear</span>
+                    </button>
+
+                    <!-- Export Chat -->
+                    <button onclick="exportChat()" class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition" title="Export Chat as TXT">
+                        <i class="fa-solid fa-download"></i>
+                        <span class="hidden sm:inline">Export</span>
+                    </button>
+
+                    <!-- Toggle PDF Preview Panel -->
+                    <button id="togglePreviewBtn" onclick="togglePreviewPanel()" class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-accent/20 hover:bg-accent/30 border border-accent/40 text-white text-xs font-semibold flex items-center gap-1.5 transition" title="Toggle PDF Preview">
+                        <i class="fa-solid fa-book-open"></i>
+                        <span class="hidden sm:inline">Preview</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Scrollable Chat Message Feed -->
+            <div id="chatFeed" class="flex-1 overflow-y-auto px-4 sm:px-8 py-6 scroll-smooth">
+                <div id="chatContainer" class="max-w-4xl mx-auto space-y-6 pb-8">
+                    <!-- Welcome Screen & Messages dynamically rendered here -->
+                </div>
+            </div>
+
+            <!-- Sticky Bottom Input Area -->
+            <div class="p-3 sm:p-5 pt-2 shrink-0 z-20">
+                <div class="max-w-4xl mx-auto">
+                    <div class="glass-panel rounded-2xl p-2 sm:p-2.5 border border-white/15 shadow-2xl focus-within:border-accent focus-within:shadow-[0_0_25px_var(--accent-glow)] transition-all">
+                        <div class="flex items-end gap-2">
+                            <!-- Voice Input Button -->
+                            <button id="voiceBtn" onclick="toggleVoiceInput()" class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center shrink-0 transition" title="Voice Input Simulation">
+                                <i id="voiceIcon" class="fa-solid fa-microphone"></i>
+                            </button>
+
+                            <!-- Auto-expanding Textarea -->
+                            <textarea
+                                id="chatInput"
+                                rows="1"
+                                placeholder="Ask anything about your PDF document..."
+                                class="flex-1 bg-transparent text-sm sm:text-base text-white placeholder-slate-400 resize-none focus:outline-none py-2 px-1 max-h-36 leading-relaxed"
+                            ></textarea>
+
+                            <!-- Send Button -->
+                            <button id="sendBtn" onclick="handleSendMessage()" class="gradient-bg w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-lg hover:scale-105 active:scale-95 transition-all" title="Send Message">
+                                <i class="fa-solid fa-paper-plane text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between px-2 mt-2 text-[10px] sm:text-[11px] text-slate-500">
+                        <span>Press <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-300 font-mono">Enter</kbd> to send • <kbd class="px-1.5 py-0.5 rounded bg-white/10 text-slate-300 font-mono">Shift + Enter</kbd> for new line</span>
+                        <span class="hidden sm:inline">Answers include real page citations</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== RIGHT SPLIT-PANEL: PDF PREVIEWER ==================== -->
+        <aside id="previewPanel" class="glass-panel w-80 xl:w-[410px] h-full border-l border-white/10 flex flex-col shrink-0 transition-all duration-300">
+            
+            <!-- Preview Header -->
+            <div class="h-16 px-4 border-b border-white/10 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-solid fa-eye text-accent text-sm"></i>
+                    <span class="font-semibold text-sm text-white truncate">Document Viewer</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="prevPreviewPage()" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center transition" title="Previous Page">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <span id="previewPageIndicator" class="text-xs font-mono text-slate-300 px-1.5">1 / 4</span>
+                    <button onclick="nextPreviewPage()" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center transition" title="Next Page">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                    <button onclick="togglePreviewPanel()" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center ml-1 transition" title="Close Preview">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Inside PDF -->
+            <div class="p-3 border-b border-white/10">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input
+                        id="pdfSearchInput"
+                        type="text"
+                        oninput="renderPreviewPage()"
+                        placeholder="Search & highlight inside PDF..."
+                        class="w-full bg-white/5 border border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-accent transition"
+                    >
+                </div>
+            </div>
+
+            <!-- Simulated PDF Page Sheet -->
+            <div class="flex-1 overflow-y-auto p-4 bg-black/25">
+                <div class="rounded-xl bg-[#0e1424] border border-white/10 shadow-2xl overflow-hidden min-h-full flex flex-col">
+                    <!-- Mock Page Top Strip -->
+                    <div class="px-4 py-2.5 bg-white/[0.03] border-b border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-400">
+                        <span id="previewFilenameTag" class="truncate max-w-[180px]">AI_Future_2026_Report.pdf</span>
+                        <span id="previewPageBadge" class="text-accent font-semibold">PAGE 1</span>
+                    </div>
+                    <!-- Extracted Text Content -->
+                    <div id="previewContent" class="p-5 text-xs sm:text-[13px] leading-relaxed text-slate-300 font-sans whitespace-pre-line select-text flex-1">
+                        <!-- Page text rendered dynamically -->
+                    </div>
+                    <!-- Mock Page Footer -->
+                    <div class="px-4 py-2 bg-white/[0.02] border-t border-white/5 text-center text-[10px] text-slate-500 font-mono">
+                        — Extracted Text Preview —
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+    <script>
+        /* =====================================================================
+           1. PDF.js Worker Configuration & Global App State
+        ===================================================================== */
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc =
+                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        const DEMO_PDF = {
+            id: 'demo-ai-2026',
+            name: 'AI_Future_2026_Report.pdf',
+            size: '1.8 MB',
+            uploadedAt: 'Pre-loaded Demo',
+            isDemo: true,
+            pages: [
+                {
+                    pageNumber: 1,
+                    text: `EXECUTIVE SUMMARY: THE STATE OF AI IN 2026
+
+Artificial Intelligence has transitioned from experimental chat interfaces into deeply integrated autonomous reasoning systems across every major industry. By 2026, over 78% of global enterprises report using multi-modal AI agents for document intelligence, software engineering, and real-time operational analytics.
+
+Key Highlights:
+• Autonomous RAG (Retrieval-Augmented Generation) pipelines now reduce hallucination rates by up to 84% compared to standalone language models.
+• Edge AI inference has matured significantly, enabling instant, privacy-preserving PDF parsing and local semantic search directly inside modern web browsers.
+• Global AI productivity gains are estimated to add $4.2 trillion annually to the worldwide economy.`
+                },
+                {
+                    pageNumber: 2,
+                    text: `CHAPTER 1: DOCUMENT INTELLIGENCE & NEXT-GEN RAG
+
+Modern knowledge workers spend an average of 9.5 hours per week searching through dense PDF reports, technical manuals, legal contracts, and research papers. AI-powered PDF chatbots solve this bottleneck through instant contextual indexing.
+
+Core Innovations in 2026:
+1. Citation-Grounded Answers: Every AI response links directly to exact source pages and paragraphs, building verifiable trust.
+2. Client-Side Privacy: Using WebAssembly and PDF.js, sensitive corporate documents can be extracted and queried locally without ever leaving the user's device.
+3. Multi-Modal Understanding: Systems now simultaneously parse tables, diagrams, financial charts, and handwritten annotations.`
+                },
+                {
+                    pageNumber: 3,
+                    text: `CHAPTER 2: INDUSTRY ADOPTION & REAL-WORLD IMPACT
+
+Healthcare & Life Sciences:
+AI assistants summarize 200-page clinical trial reports in seconds, accelerating drug discovery timelines by 40% while flagging critical safety citations.
+
+Finance & Legal:
+Law firms utilize document chatbots to audit merger agreements, extract compliance obligations, and identify risk clauses 12x faster than manual review.
+
+Education & Research:
+Students and professors interact conversationally with academic textbooks, turning static lecture notes into interactive study guides, quizzes, and simplified explanations.`
+                },
+                {
+                    pageNumber: 4,
+                    text: `CHAPTER 3: STRATEGIC RECOMMENDATIONS & ACTION ITEMS
+
+To maximize ROI from AI document workflows in 2026, organizations should execute the following action items:
+• Audit Document Pipelines: Identify high-volume PDF workflows such as onboarding manuals, RFP responses, and quarterly reports.
+• Enforce Source Citations: Always require verifiable page-level references to eliminate misinformation.
+• Prioritize User Experience: Deploy fast, animated, intuitive interfaces that encourage daily adoption across non-technical teams.
+• Train Staff on Prompting: Teach teams to ask targeted questions like extracting KPIs, comparing sections, and generating executive summaries.
+
+Conclusion: The future belongs to human-AI collaboration where intelligence is instantaneous, transparent, and beautifully designed.`
+                }
+            ]
+        };
+
+        const state = {
+            documents: [DEMO_PDF],
+            activeDocId: DEMO_PDF.id,
+            messages: [],
+            previewPage: 1,
+            soundEnabled: true,
+            isTyping: false,
+            isRecording: false,
+            previewOpen: window.innerWidth >= 1024,
+            theme: 'cyan'
+        };
+
+        /* =====================================================================
+           2. Web Audio API Synthesizer (Subtle Sound Effects)
+        ===================================================================== */
+        let audioCtx = null;
+
+        function playSound(type = 'pop') {
+            if (!state.soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+                if (type === 'send') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'receive') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(760, now + 0.14);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587, now);
+                    osc.frequency.setValueAtTime(880, now + 0.08);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.22);
+                } else {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(340, now);
+                    gain.gain.setValueAtTime(0.04, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                }
+            } catch (e) {
+                // Ignore audio errors on restricted environments
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            const label = document.getElementById('soundLabel');
+            if (state.soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high';
+                label.textContent = 'SFX On';
+                playSound('pop');
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark';
+                label.textContent = 'Muted';
+            }
+            showToast(state.soundEnabled ? 'Sound effects enabled' : 'Sound effects muted', 'info');
+        }
+
+        /* =====================================================================
+           3. Animated Particle Network Background Canvas
+        ===================================================================== */
+        const bgCanvas = document.getElementById('bgCanvas');
+        const ctx = bgCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeCanvas() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+            initParticles();
+        }
+
+        function initParticles() {
+            const count = Math.min(Math.floor((window.innerWidth * window.innerHeight) / 22000), 65);
+            particles = [];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: Math.random() * bgCanvas.width,
+                    y: Math.random() * bgCanvas.height,
+                    vx: (Math.random() - 0.5) * 0.45,
+                    vy: (Math.random() - 0.5) * 0.45,
+                    radius: Math.random() * 1.8 + 0.8
+                });
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+            const styles = getComputedStyle(document.documentElement);
+            const dotColor = styles.getPropertyValue('--particle-color').trim() || 'rgba(6,182,212,0.45)';
+            const lineColor = styles.getPropertyValue('--particle-line').trim() || 'rgba(139,92,246,0.15)';
+
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+
+                if (p.x < 0 || p.x > bgCanvas.width) p.vx *= -1;
+                if (p.y < 0 || p.y > bgCanvas.height) p.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = dotColor;
+                ctx.fill();
+
+                for (let j = i + 1; j < particles.length; j++) {
+                    const p2 = particles[j];
+                    const dx = p.x - p2.x;
+                    const dy = p.y - p2.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 130) {
+                        ctx.beginPath();
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.strokeStyle = lineColor;
+                        ctx.lineWidth = (1 - dist / 130) * 1.1;
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animateParticles);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        /* =====================================================================
+           4. Toast Notification System
+        ===================================================================== */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-emerald-500/40 bg-emerald-950/85 text-emerald-200',
+                error: 'border-rose-500/40 bg-rose-950/85 text-rose-200',
+                info: 'border-cyan-500/40 bg-slate-900/90 text-slate-100'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                info: 'fa-sparkles text-accent'
+            };
+
+            toast.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border backdrop-blur-xl shadow-2xl text-xs font-medium ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 260);
+            }, 3000);
+        }
+
+        /* =====================================================================
+           5. Theme Switcher & Responsive Drawer Controls
+        ===================================================================== */
+        function setTheme(themeName) {
+            state.theme = themeName;
+            document.documentElement.setAttribute('data-theme', themeName);
+            playSound('pop');
+            const names = { cyan: 'Cyber Cyan', purple: 'Neon Purple', emerald: 'Emerald Pulse' };
+            showToast(`Theme switched to ${names[themeName]}`, 'info');
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobileOverlay');
+            if (window.innerWidth < 1024) {
+                sidebar.classList.toggle('open');
+                overlay.classList.toggle('hidden', !sidebar.classList.contains('open'));
+            } else {
+                sidebar.classList.toggle('hidden');
+            }
+            playSound('pop');
+        }
+
+        function togglePreviewPanel() {
+            const panel = document.getElementById('previewPanel');
+            const overlay = document.getElementById('mobileOverlay');
+            if (window.innerWidth < 1024) {
+                panel.classList.toggle('open');
+                overlay.classList.toggle('hidden', !panel.classList.contains('open'));
+            } else {
+                panel.classList.toggle('hidden');
+            }
+            playSound('pop');
+        }
+
+        function closeAllDrawers() {
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('previewPanel').classList.remove('open');
+            document.getElementById('mobileOverlay').classList.add('hidden');
+        }
+
+        /* =====================================================================
+           6. Document Management & Real PDF.js Extraction
+        ===================================================================== */
+        function getActiveDoc() {
+            return state.documents.find(d => d.id === state.activeDocId) || state.documents[0];
+        }
+
+        function renderDocumentList() {
+            const list = document.getElementById('documentList');
+            const badge = document.getElementById('docCountBadge');
+            badge.textContent = state.documents.length;
+
+            list.innerHTML = state.documents.map(doc => {
+                const isActive = doc.id === state.activeDocId;
+                return `
+                <div onclick="selectDocument('${doc.id}')" class="group relative p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 ${
+                    isActive
+                        ? 'bg-white/10 border-accent/60 shadow-[0_0_15px_var(--accent-glow)]'
+                        : 'bg-white/[0.03] border-white/5 hover:bg-white/[0.07] hover:border-white/15'
+                }">
+                    <div class="w-9 h-9 rounded-lg ${isActive ? 'gradient-bg text-white' : 'bg-white/10 text-accent'} flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-file-pdf text-sm"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-semibold text-white truncate">${escapeHtml(doc.name)}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">${doc.pages.length} pages • ${doc.size}</p>
+                    </div>
+                    ${state.documents.length > 1 ? `
+                    <button onclick="event.stopPropagation(); deleteDocument('${doc.id}')" class="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition" title="Delete PDF">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>` : ''}
+                </div>`;
+            }).join('');
+
+            // Update header info
+            const active = getActiveDoc();
+            if (active) {
+                document.getElementById('activeDocTitle').textContent = active.name;
+                document.getElementById('activeDocPages').textContent = `${active.pages.length} pages`;
+                document.getElementById('activeDocMeta').textContent = `${active.uploadedAt} • ${active.size} • Citations active`;
+                document.getElementById('previewFilenameTag').textContent = active.name;
+            }
+        }
+
+        function selectDocument(docId) {
+            state.activeDocId = docId;
+            state.previewPage = 1;
+            renderDocumentList();
+            renderPreviewPage();
+            playSound('pop');
+            const doc = getActiveDoc();
+            showToast(`Switched context to "${doc.name}"`, 'info');
+            if (window.innerWidth < 1024) closeAllDrawers();
+        }
+
+        function deleteDocument(docId) {
+            if (state.documents.length <= 1) return;
+            state.documents = state.documents.filter(d => d.id !== docId);
+            if (state.activeDocId === docId) {
+                state.activeDocId = state.documents[0].id;
+                state.previewPage = 1;
+            }
+            renderDocumentList();
+            renderPreviewPage();
+            playSound('pop');
+            showToast('Document removed from workspace', 'info');
+        }
+
+        function loadSamplePDF() {
+            if (!state.documents.some(d => d.id === DEMO_PDF.id)) {
+                state.documents.unshift(DEMO_PDF);
+            }
+            state.activeDocId = DEMO_PDF.id;
+            state.previewPage = 1;
+            renderDocumentList();
+            renderPreviewPage();
+            playSound('success');
+            showToast('Demo report loaded successfully!', 'success');
+        }
+
+        // File Input & Drag-and-Drop Handlers
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('pdfFileInput');
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dragover');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('dragover');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) processPDFFile(file);
+        });
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) processPDFFile(file);
+            fileInput.value = '';
+        });
+
+        async function processPDFFile(file) {
+            if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+                showToast('Please upload a valid .pdf file', 'error');
+                return;
+            }
+
+            const wrap = document.getElementById('uploadProgressWrap');
+            const bar = document.getElementById('uploadProgressBar');
+            const statusText = document.getElementById('uploadStatusText');
+            const percentText = document.getElementById('uploadPercent');
+
+            wrap.classList.remove('hidden');
+            bar.style.width = '10%';
+            percentText.textContent = '10%';
+            statusText.textContent = 'Reading PDF bytes...';
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const totalPages = pdf.numPages;
+                const pages = [];
+
+                for (let i = 1; i <= totalPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+                    pages.push({
+                        pageNumber: i,
+                        text: pageText || `(No selectable text detected on page ${i}. This may be a scanned image page.)`
+                    });
+
+                    const progress = Math.round(15 + (i / totalPages) * 85);
+                    bar.style.width = `${progress}%`;
+                    percentText.textContent = `${progress}%`;
+                    statusText.textContent = `Extracting page ${i} of ${totalPages}...`;
+                }
+
+                const newDoc = {
+                    id: 'pdf-' + Date.now(),
+                    name: file.name,
+                    size: formatBytes(file.size),
+                    uploadedAt: 'Just now',
+                    isDemo: false,
+                    pages: pages
+                };
+
+                state.documents.unshift(newDoc);
+                state.activeDocId = newDoc.id;
+                state.previewPage = 1;
+
+                renderDocumentList();
+                renderPreviewPage();
+                playSound('success');
+                showToast(`Indexed "${file.name}" (${totalPages} pages)`, 'success');
+
+                setTimeout(() => {
+                    wrap.classList.add('hidden');
+                    bar.style.width = '0%';
+                }, 700);
+            } catch (err) {
+                console.error(err);
+                wrap.classList.add('hidden');
+                showToast('Could not parse this PDF. Try another file.', 'error');
+            }
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1048576).toFixed(2) + ' MB';
+        }
+
+        /* =====================================================================
+           7. PDF Previewer & Search Highlighting
+        ===================================================================== */
+        function renderPreviewPage() {
+            const doc = getActiveDoc();
+            if (!doc) return;
+
+            const total = doc.pages.length;
+            if (state.previewPage < 1) state.previewPage = 1;
+            if (state.previewPage > total) state.previewPage = total;
+
+            const pageObj = doc.pages[state.previewPage - 1];
+            document.getElementById('previewPageIndicator').textContent = `${state.previewPage} / ${total}`;
+            document.getElementById('previewPageBadge').textContent = `PAGE ${state.previewPage}`;
+
+            const query = document.getElementById('pdfSearchInput').value.trim();
+            let htmlText = escapeHtml(pageObj.text);
+
+            if (query.length >= 2) {
+                const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp(`(${escapedQuery})`, 'gi');
+                htmlText = htmlText.replace(regex, '<mark class="pdf-highlight">$1</mark>');
+            }
+
+            document.getElementById('previewContent').innerHTML = htmlText;
+        }
+
+        function prevPreviewPage() {
+            if (state.previewPage > 1) {
+                state.previewPage--;
+                renderPreviewPage();
+                playSound('pop');
+            }
+        }
+
+        function nextPreviewPage() {
+            const doc = getActiveDoc();
+            if (doc && state.previewPage < doc.pages.length) {
+                state.previewPage++;
+                renderPreviewPage();
+                playSound('pop');
+            }
+        }
+
+        function jumpToCitationPage(pageNum) {
+            state.previewPage = pageNum;
+            renderPreviewPage();
+            const panel = document.getElementById('previewPanel');
+            if (window.innerWidth < 1024) {
+                panel.classList.add('open');
+                document.getElementById('mobileOverlay').classList.remove('hidden');
+            } else {
+                panel.classList.remove('hidden');
+            }
+            playSound('pop');
+            showToast(`Jumped to Page ${pageNum} in Viewer`, 'info');
+        }
+
+        /* =====================================================================
+           8. Smart Client-Side RAG Q&A Engine
+        ===================================================================== */
+        function generateSmartAnswer(question, doc) {
+            const q = question.toLowerCase().trim();
+            const allText = doc.pages.map(p => p.text).join('\n\n');
+
+            // Greeting handler
+            if (/^(hi|hello|hey|vanakkam|namaste|good morning|good evening)\b/.test(q)) {
+                return {
+                    answer: `Hello! I'm **PDF Chatbot**, your AI document assistant.\n\nI have indexed **${doc.name}** (${doc.pages.length} pages). Ask me to summarize it, extract key takeaways, list action items, or search for any specific topic inside the document!`,
+                    citations: [1]
+                };
+            }
+
+            // Summary request
+            if (q.includes('summarize') || q.includes('summary') || q.includes('overview') || q.includes('tldr')) {
+                const introSnippet = doc.pages[0].text.slice(0, 260).replace(/\n/g, ' ');
+                const secondSnippet = doc.pages.length > 1 ? doc.pages[1].text.slice(0, 200).replace(/\n/g, ' ') : '';
+                const lastPage = doc.pages[doc.pages.length - 1];
+                const lastSnippet = lastPage.text.slice(0, 200).replace(/\n/g, ' ');
+                return {
+                    answer: `### Executive Summary of **${doc.name}**\n\nHere is a concise synthesis extracted from your **${doc.pages.length}-page** document:\n\n<ul><li><strong>Opening Context:</strong> ${introSnippet}...</li>${secondSnippet ? `<li><strong>Core Details:</strong> ${secondSnippet}...</li>` : ''}<li><strong>Closing Highlights:</strong> ${lastSnippet}...</li></ul>\n\nClick any page badge below to inspect the exact source text.`,
+                    citations: [...new Set([1, doc.pages.length > 1 ? 2 : 1, doc.pages.length])]
+                };
+            }
+
+            // Key takeaways / bullet points
+            if (q.includes('key') || q.includes('takeaway') || q.includes('point') || q.includes('highlight')) {
+                const lines = allText
+                    .split(/\n|(?<=\.)\s+/)
+                    .map(l => l.trim())
+                    .filter(l => l.length > 38 && l.length < 180)
+                    .slice(0, 5);
+                const bullets = lines.map(l => `<li>${l.replace(/^[•\-\d\.]+\s*/, '')}</li>`).join('');
+                return {
+                    answer: `### Key Takeaways Extracted\n\nBased on **${doc.name}**, here are the most important points:\n\n<ul>${bullets}</ul>`,
+                    citations: doc.pages.slice(0, 3).map(p => p.pageNumber)
+                };
+            }
+
+            // Action items
+            if (q.includes('action') || q.includes('recommend') || q.includes('todo') || q.includes('next step')) {
+                const lastPage = doc.pages[doc.pages.length - 1];
+                const matches = lastPage.text
+                    .split(/\n/)
+                    .filter(l => l.includes('•') || l.match(/^\d+\./) || l.toLowerCase().includes('recommend') || l.toLowerCase().includes('audit'))
+                    .slice(0, 4);
+                const items = matches.length
+                    ? matches.map(m => `<li>${m.replace(/^[•\-]+\s*/, '')}</li>`).join('')
+                    : `<li>Review the core insights across all ${doc.pages.length} pages.</li><li>Verify cited sections using the Document Viewer.</li><li>Share the exported summary with your team.</li>`;
+                return {
+                    answer: `### Recommended Action Items\n\n<ul>${items}</ul>\n\nThese recommendations were identified directly from the concluding sections of your PDF.`,
+                    citations: [lastPage.pageNumber]
+                };
+            }
+
+            // Explain like I'm 5
+            if (q.includes('eli5') || q.includes('simple') || q.includes('like i') || q.includes('beginner')) {
+                return {
+                    answer: `### Simple Explanation (ELI5)\n\nImagine you have a super-smart friend who can read **${doc.name}** (${doc.pages.length} pages) in one second.\n\nBasically, this document explains the main ideas in clear steps, shows why they matter in the real world, and gives a simple checklist of what to do next. Whenever you need a specific fact, I find the exact page and point it out for you!`,
+                    citations: [1, Math.min(2, doc.pages.length)]
+                };
+            }
+
+            // Keyword Relevance Search across all PDF pages
+            const stopWords = new Set(['what', 'where', 'when', 'which', 'about', 'from', 'with', 'this', 'that', 'have', 'does', 'tell', 'give', 'please', 'into', 'your', 'the', 'and', 'for', 'are']);
+            const keywords = q
+                .replace(/[^a-z0-9\s]/g, '')
+                .split(/\s+/)
+                .filter(w => w.length > 2 && !stopWords.has(w));
+
+            const scoredPages = doc.pages.map(page => {
+                const lower = page.text.toLowerCase();
+                let score = 0;
+                keywords.forEach(kw => {
+                    const count = lower.split(kw).length - 1;
+                    score += count * (kw.length > 5 ? 3 : 2);
+                });
+                return { page, score };
+            }).sort((a, b) => b.score - a.score);
+
+            const best = scoredPages[0];
+            if (best && best.score > 0) {
+                const sentences = best.page.text.split(/(?<=[.!?])\s+|\n+/).filter(s => s.trim().length > 20);
+                const relevant = sentences.filter(s =>
+                    keywords.some(kw => s.toLowerCase().includes(kw))
+                ).slice(0, 3);
+
+                const excerpts = (relevant.length ? relevant : sentences.slice(0, 2))
+                    .map(s => `<li>${s.trim()}</li>`).join('');
+
+                const citations = scoredPages
+                    .filter(sp => sp.score > 0)
+                    .slice(0, 3)
+                    .map(sp => sp.page.pageNumber)
+                    .sort((a, b) => a - b);
+
+                return {
+                    answer: `### Relevant Findings for *"${escapeHtml(question)}"*\n\nI found matching context inside **${doc.name}**:\n\n<ul>${excerpts}</ul>\n\nYou can jump straight to the highlighted source page using the citation badges below.`,
+                    citations: citations.length ? citations : [best.page.pageNumber]
+                };
+            }
+
+            // Graceful fallback
+            return {
+                answer: `I searched all **${doc.pages.length} pages** of **${doc.name}** for *"${escapeHtml(question)}"*, and didn't find an exact keyword match.\n\nTry asking one of these instead:\n<ul><li>Summarize this PDF in bullet points</li><li>Extract the key takeaways</li><li>List all action items & recommendations</li></ul>`,
+                citations: [1]
+            };
+        }
+
+        /* =====================================================================
+           9. Chat UI Rendering & Typewriter Streaming Effect
+        ===================================================================== */
+        function renderWelcomeScreen() {
+            const doc = getActiveDoc();
+            return `
+            <div class="text-center py-8 sm:py-12 px-2 msg-pop">
+                <div class="ai-orb w-16 h-16 rounded-2xl mx-auto mb-5 animate-float">
+                    <i class="fa-solid fa-sparkles text-white text-2xl"></i>
+                </div>
+                <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white mb-3">
+                    Chat with <span class="gradient-text">Any PDF</span> Instantly
+                </h2>
+                <p class="text-sm sm:text-base text-slate-400 max-w-xl mx-auto mb-8">
+                    Currently connected to <strong class="text-slate-200">${escapeHtml(doc.name)}</strong> (${doc.pages.length} pages). Ask questions, extract insights, or upload your own PDF from the sidebar.
+                </p>
+
+                <!-- Floating Suggestion Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto text-left">
+                    ${[
+                        { icon: 'fa-file-lines', title: 'Summarize this PDF', desc: 'Get a clean executive overview' },
+                        { icon: 'fa-bolt', title: 'Extract key takeaways', desc: 'Top highlights & metrics in bullets' },
+                        { icon: 'fa-child-reaching', title: "Explain like I'm 5", desc: 'Simple, jargon-free breakdown' },
+                        { icon: 'fa-list-check', title: 'List action items', desc: 'Strategic steps & recommendations' }
+                    ].map(card => `
+                        <button onclick="sendSuggestedPrompt('${card.title.replace(/'/g, "\\'")}')" class="glass-card rounded-2xl p-4 flex items-start gap-3.5 text-left group">
+                            <div class="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-accent group-hover:scale-110 transition shrink-0">
+                                <i class="fa-solid ${card.icon}"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-white group-hover:text-accent transition">${card.title}</p>
+                                <p class="text-xs text-slate-400 mt-0.5">${card.desc}</p>
+                            </div>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>`;
+        }
+
+        function renderMessages() {
+            const container = document.getElementById('chatContainer');
+            if (state.messages.length === 0) {
+                container.innerHTML = renderWelcomeScreen();
+                return;
+            }
+
+            container.innerHTML = state.messages.map((msg, idx) => {
+                if (msg.role === 'user') {
+                    return `
+                    <div class="flex justify-end msg-pop">
+                        <div class="max-w-[85%] sm:max-w-[72%] gradient-bg rounded-2xl rounded-tr-sm px-4 py-3 text-sm text-white shadow-lg leading-relaxed">
+                            ${escapeHtml(msg.content)}
+                        </div>
+                    </div>`;
+                }
+
+                const citationsHtml = (msg.citations && msg.citations.length)
+                    ? `<div class="flex flex-wrap items-center gap-1.5 mt-3 pt-2.5 border-t border-white/10">
+                        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mr-1">Sources:</span>
+                        ${msg.citations.map(p => `
+                            <button onclick="jumpToCitationPage(${p})" class="px-2 py-0.5 rounded-full bg-white/10 hover:bg-accent/25 border border-white/15 hover:border-accent text-[10px] font-mono text-accent transition flex items-center gap-1">
+                                <i class="fa-regular fa-file-pdf text-[9px]"></i> Page ${p}
+                            </button>
+                        `).join('')}
+                    </div>`
+                    : '';
+
+                return `
+                <div class="flex items-start gap-3 msg-pop">
+                    <div class="ai-orb w-9 h-9 rounded-xl mt-0.5">
+                        <i class="fa-solid fa-robot text-white text-xs"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="glass-card rounded-2xl rounded-tl-sm px-4 py-3.5 text-sm text-slate-200 max-w-[95%] sm:max-w-[88%] relative group">
+                            <div id="msg-body-${idx}" class="ai-content">${formatMarkdown(msg.content)}</div>
+                            ${citationsHtml}
+                            <button onclick="copyMessageText(${idx})" class="opacity-0 group-hover:opacity-100 absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white transition" title="Copy response">
+                                <i class="fa-regular fa-copy text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            const container = document.getElementById('chatContainer');
+            const div = document.createElement('div');
+            div.id = 'typingIndicator';
+            div.className = 'flex items-start gap-3 msg-pop';
+            div.innerHTML = `
+                <div class="ai-orb w-9 h-9 rounded-xl">
+                    <i class="fa-solid fa-robot text-white text-xs"></i>
+                </div>
+                <div class="glass-card rounded-2xl rounded-tl-sm px-4 py-3.5 flex items-center gap-1.5">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <span class="text-xs text-slate-400 ml-2">Scanning document pages...</span>
+                </div>`;
+            container.appendChild(div);
+            scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typingIndicator');
+            if (el) el.remove();
+        }
+
+        function scrollToBottom() {
+            const feed = document.getElementById('chatFeed');
+            feed.scrollTop = feed.scrollHeight;
+        }
+
+        function sendSuggestedPrompt(text) {
+            const input = document.getElementById('chatInput');
+            input.value = text;
+            handleSendMessage();
+        }
+
+        function handleSendMessage() {
+            if (state.isTyping) return;
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            input.style.height = 'auto';
+
+            state.messages.push({ role: 'user', content: text });
+            playSound('send');
+            renderMessages();
+
+            state.isTyping = true;
+            showTypingIndicator();
+
+            const doc = getActiveDoc();
+            const delay = 650 + Math.random() * 450;
+
+            setTimeout(() => {
+                removeTypingIndicator();
+                const response = generateSmartAnswer(text, doc);
+                state.messages.push({
+                    role: 'ai',
+                    content: response.answer,
+                    citations: response.citations
+                });
+                state.isTyping = false;
+                playSound('receive');
+                renderMessages();
+            }, delay);
+        }
+
+        function startNewChat() {
+            state.messages = [];
+            renderMessages();
+            playSound('pop');
+            showToast('Started a fresh chat session', 'info');
+        }
+
+        function clearChat() {
+            if (state.messages.length === 0) return;
+            state.messages = [];
+            renderMessages();
+            playSound('pop');
+            showToast('Chat history cleared', 'info');
+        }
+
+        function exportChat() {
+            if (state.messages.length === 0) {
+                showToast('No messages to export yet!', 'error');
+                return;
+            }
+            const doc = getActiveDoc();
+            let text = `PDF Chatbot Transcript — ${doc.name}\n`;
+            text += `Exported: ${new Date().toLocaleString()}\n`;
+            text += `${'='.repeat(50)}\n\n`;
+            state.messages.forEach(m => {
+                text += `[${m.role === 'user' ? 'YOU' : 'PDF CHATBOT'}]\n`;
+                text += m.content.replace(/<[^>]*>/g, '') + '\n\n';
+            });
+
+            const blob = new Blob([text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `PDF-Chatbot-Transcript.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+            playSound('success');
+            showToast('Chat transcript exported!', 'success');
+        }
+
+        function copyMessageText(idx) {
+            const msg = state.messages[idx];
+            if (!msg) return;
+            const plain = msg.content.replace(/<[^>]*>/g, '');
+            const textarea = document.createElement('textarea');
+            textarea.value = plain;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            playSound('success');
+            showToast('Response copied to clipboard!', 'success');
+        }
+
+        /* =====================================================================
+           10. Voice Input Simulation
+        ===================================================================== */
+        function toggleVoiceInput() {
+            const btn = document.getElementById('voiceBtn');
+            const input = document.getElementById('chatInput');
+            if (state.isRecording) {
+                state.isRecording = false;
+                btn.classList.remove('voice-pulse');
+                return;
+            }
+
+            state.isRecording = true;
+            btn.classList.add('voice-pulse');
+            playSound('pop');
+            showToast('Listening... speak your question', 'info');
+
+            const samplePhrases = [
+                'Summarize this PDF and highlight the main takeaways',
+                'What are the recommended action items in this report?',
+                'Explain the key ideas in simple terms'
+            ];
+
+            setTimeout(() => {
+                if (!state.isRecording) return;
+                state.isRecording = false;
+                btn.classList.remove('voice-pulse');
+                input.value = samplePhrases[Math.floor(Math.random() * samplePhrases.length)];
+                autoResizeTextarea(input);
+                playSound('success');
+                showToast('Voice transcribed! Press Enter to send.', 'success');
+            }, 1900);
+        }
+
+        /* =====================================================================
+           11. Utility Helpers & Input Listeners
+        ===================================================================== */
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatMarkdown(text) {
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/\n/g, '<br>');
+        }
+
+        function autoResizeTextarea(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+        }
+
+        const chatInput = document.getElementById('chatInput');
+        chatInput.addEventListener('input', () => autoResizeTextarea(chatInput));
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSendMessage();
+            }
+        });
+
+        /* =====================================================================
+           12. Initialize Application on Load
+        ===================================================================== */
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            animateParticles();
+            renderDocumentList();
+            renderPreviewPage();
+            renderMessages();
+        });
+    </script>
+</body>
+</html>
